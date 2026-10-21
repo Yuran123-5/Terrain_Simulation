@@ -1,0 +1,80 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Custom_MountainTextureBlend
+  m_Shader: {fileID: 4800000, guid: e5e1ba090918a9448bf57c9b2d5a3057, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _BlendNoiseTex:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _CliffNormal:
+        m_Texture: {fileID: 2800000, guid: 78fb803bb7de9fa4685178d5ed4671e2, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _CliffTex:
+        m_Texture: {fileID: 2800000, guid: 710bfaf1eacf9154689c258c783833d5, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _GrassNormal:
+        m_Texture: {fileID: 2800000, guid: dcc9e58e95464c242882639c10949453, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _GrassTex:
+        m_Texture: {fileID: 2800000, guid: 43377c41019123d4aaca994edfd350a3, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _HeightMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _SnowNormal:
+        m_Texture: {fileID: 2800000, guid: 4414e25a1e207f1458168fca664c1de4, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _SnowTex:
+        m_Texture: {fileID: 2800000, guid: 36b12d4397b1a9346932ccd3f90ac3ce, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _BlendNoiseScale: 0.02
+    - _BlendNoiseStrength: 0
+    - _CliffMaxH: 50
+    - _CliffNormalScale: 1
+    - _CliffStartH: 10
+    - _CliffTiling: 0.08
+    - _Glossiness: 0
+    - _GrassMaxH: 20
+    - _GrassNormalScale: 1
+    - _GrassTiling: 0.05
+    - _HeightMapScale: 150
+    - _Metallic: 0
+    - _SnowNormalScale: 1
+    - _SnowStartH: 35
+    - _SnowTiling: 0.03
+    - _UseHeightMap: 0
+    m_Colors:
+    - _CliffColor: {r: 0.7207546, g: 0.54019445, b: 0.39029542, a: 1}
+    - _GrassColor: {r: 0.53925014, g: 0.6981132, b: 0.2937344, a: 1}
+    - _SnowColor: {r: 1, g: 1, b: 1, a: 1}
+  m_BuildTextureStacks: []

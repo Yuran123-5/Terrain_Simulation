@@ -1,0 +1,69 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: scan
+  m_Shader: {fileID: 4800000, guid: 8e23920ab09f12a4a97c2b553f297581, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _NoiseTexture:
+        m_Texture: {fileID: 2800000, guid: c75f2bae5d9fca94da9f4b2be19dfcf9, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _flowEmiss:
+        m_Texture: {fileID: 2800000, guid: fdb7bb09d8edcf642b01b32a58ce044d, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _mainTex:
+        m_Texture: {fileID: 2800000, guid: 37e6f91f3efb0954cbdce254638862ea, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _mainText:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _texcoord:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _B: 0
+    - _Float1: 0
+    - _G: 4.49
+    - _InnerAlpha: 0.7
+    - _R: 0
+    - _RimBase: 0
+    - _RimIntensity: 1
+    - _RimPower: 1
+    - _RimScale: 3
+    - _TexturePower: 0
+    - __dirty: 0
+    - _noiseXSpeed: 0
+    - _noiseYSpeed: 0
+    - _speed: 1
+    m_Colors:
+    - _Color0: {r: 0.57338905, g: 1, b: 0.3150943, a: 1}
+    - _FlowTilling: {r: 0.5, g: 0.5, b: 0, a: 0}
+    - _InnerColor: {r: 0.7076896, g: 0.7283019, b: 0.7268469, a: 1}
+    - _OuterColor: {r: 0, g: 0.5254078, b: 1, a: 1}
+    - _RimColor: {r: 0.03522252, g: 0.059762966, b: 0.06415099, a: 0}
+    - _speed: {r: 0, g: 1, b: 0, a: 0}
+  m_BuildTextureStacks: []

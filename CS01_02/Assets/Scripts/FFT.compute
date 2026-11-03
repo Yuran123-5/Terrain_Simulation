@@ -1,0 +1,76 @@
+#pragma kernel FFTHorizontal
+#pragma kernel FFTVertical
+
+// One dispatch performs exactly ONE radix-2 butterfly stage (_Stage).
+// The C# side ping-pongs between two buffers for every stage.
+// Keep this file UTF-8 / ASCII only.
+
+#define PI 3.14159265359
+
+int _Size;
+int _Direction;   // 0 = inverse (e^{+i}), 1 = forward (e^{-i})
+int _Stage;       // stage index, butterfly half size s = 1 << _Stage
+
+RWTexture2D<float4> _BufferIn;
+RWTexture2D<float4> _BufferOut;
+
+float2 W(int n, int k)
+{
+    float ang = 2.0 * PI * (float)k / (float)n;
+    if (_Direction == 1)
+        ang = -ang;
+    return float2(cos(ang), sin(ang));
+}
+
+float2 ComplexMul(float2 a, float2 b)
+{
+    return float2(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x);
+}
+
+// Butterfly for one element of the row.
+void Butterfly1D(int x, int row, int N, int s)
+{
+    int s2 = s << 1;
+    int base = (x / s2) * s2;
+    int j = x - base;          // 0 .. s2-1
+    int jj = j % s;            // twiddle index (same for both halves)
+
+    float2 a = _BufferIn[int2(base + jj, row)].xy;
+    float2 t = ComplexMul(_BufferIn[int2(base + jj + s, row)].xy, W(s2, jj));
+    float2 o = (j < s) ? (a + t) : (a - t);
+
+    _BufferOut[int2(x, row)] = float4(o, 0, 0);
+}
+
+[numthreads(8, 1, 1)]
+void FFTHorizontal(uint3 id : SV_DispatchThreadID)
+{
+    int N = _Size;
+    if (id.x >= (uint)N || id.z >= (uint)N)
+        return;
+    Butterfly1D((int)id.x, (int)id.z, N, 1 << _Stage);
+}
+
+// Butterfly for one element of the column.
+void Butterfly1DCol(int y, int col, int N, int s)
+{
+    int s2 = s << 1;
+    int base = (y / s2) * s2;
+    int j = y - base;
+    int jj = j % s;
+
+    float2 a = _BufferIn[int2(col, base + jj)].xy;
+    float2 t = ComplexMul(_BufferIn[int2(col, base + jj + s)].xy, W(s2, jj));
+    float2 o = (j < s) ? (a + t) : (a - t);
+
+    _BufferOut[int2(col, y)] = float4(o, 0, 0);
+}
+
+[numthreads(1, 8, 1)]
+void FFTVertical(uint3 id : SV_DispatchThreadID)
+{
+    int N = _Size;
+    if (id.y >= (uint)N || id.z >= (uint)N)
+        return;
+    Butterfly1DCol((int)id.y, (int)id.z, N, 1 << _Stage);
+}

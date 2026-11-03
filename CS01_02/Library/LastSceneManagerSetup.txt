@@ -1,5 +1,5 @@
 sceneSetups:
-- path: Assets/test3_terrain.unity
+- path: Assets/test8.unity
   isLoaded: 1
   isActive: 1
   isSubScene: 0

@@ -1,0 +1,139 @@
+#pragma kernel CalculateInitialSpectrum
+#pragma kernel CalculateTimeSpectrum
+
+// IMPORTANT: this file must stay UTF-8 (ASCII only) - a non-UTF8 byte makes
+// Unity report "unrecognized identifier 'INVALID_UTF8_STRING'".
+
+#define PI 3.14159265359
+
+int _Size;
+float _DomainLength;
+float _Gravity;
+float _Depth;
+float _WindSpeed;
+float _WindDirRad;
+float _PhillipsA;
+float _ShortWaveFade;
+float _Time;
+
+Texture2D _GaussianNoiseTex;
+RWTexture2D<float4> _H0K;         // xy = h0(k), zw = conj(h0(-k))
+RWTexture2D<float4> _WavesData;   // x = kx, y = 1/|k|, z = kz, w = omega
+RWTexture2D<float4> _Ht;          // xy = h(k, t)
+
+float2 ComplexMul(float2 a, float2 b)
+{
+    return float2(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x);
+}
+
+int ReverseBits(int x, int bits)
+{
+    int r = 0;
+    for (int i = 0; i < bits; i++)
+    {
+        r = (r << 1) | (x & 1);
+        x >>= 1;
+    }
+    return r;
+}
+
+float Dispersion(float kMag)
+{
+    return sqrt(_Gravity * kMag * tanh(kMag * _Depth));
+}
+
+// Phillips spectrum, standard form:
+//   P(k) = A * exp(-1 / (k*L)^2) / k^4 * |k_hat . wind|^2 * exp(-k^2 * l^2)
+float PhillipsSpectrum(float2 k)
+{
+    float kMag = length(k);
+    if (kMag < 0.0001)
+        return 0.0;
+
+    float L = _WindSpeed * _WindSpeed / _Gravity;
+    float2 windDir = float2(cos(_WindDirRad), sin(_WindDirRad));
+    float dotVal = dot(k / kMag, windDir);
+    float k2 = kMag * kMag;
+
+    float spectrum = _PhillipsA * exp(-1.0 / (k2 * L * L)) / (k2 * k2);
+    spectrum *= dotVal * dotVal;
+    spectrum *= exp(-_ShortWaveFade * k2);
+    return max(spectrum, 0.0);
+}
+
+[numthreads(8, 8, 1)]
+void CalculateInitialSpectrum(uint3 id : SV_DispatchThreadID)
+{
+    int2 xy = int2(id.xy);
+    int N = _Size;
+    if (xy.x >= N || xy.y >= N)
+        return;
+
+    float dk = 2.0 * PI / _DomainLength;
+
+    float2 k;
+    k.x = (xy.x < N / 2) ? (float)xy.x : (float)(xy.x - N);
+    k.y = (xy.y < N / 2) ? (float)xy.y : (float)(xy.y - N);
+    k *= dk;
+    float kMag = length(k);
+
+    // h0 is sampled at both k and -k, so we need the noise texel of -k too.
+    // Doing it here (instead of a second in-place pass) avoids a read/write race.
+    int2 mirror = int2((N - xy.x) % N, (N - xy.y) % N);
+    float4 noiseK = _GaussianNoiseTex.Load(int3(xy, 0));
+    float4 noiseNegK = _GaussianNoiseTex.Load(int3(mirror, 0));
+
+    // P(-k) == P(k): the spectrum only depends on |k| and on dot(k_hat, wind)^2.
+    // The extra N^2 * dk factor cancels the IFFT's 1/N^2 normalization, so the
+    // result is a physical height in meters (variance = sum(P) * dk^2).
+    float amp = sqrt(PhillipsSpectrum(k) * 0.5) * (float)(N * N) * dk;
+    float2 h0k = noiseK.xy * amp;
+    float2 h0NegK = noiseNegK.xy * amp;
+
+    // The radix-2 DIT FFT used by FFT.compute expects its input in bit-reversed
+    // order and produces natural order output, so store at the reversed address.
+    int bits = 0;
+    for (int n = N; n > 1; n >>= 1)
+        bits++;
+    int2 br = int2(ReverseBits(xy.x, bits), ReverseBits(xy.y, bits));
+
+    _H0K[br] = float4(h0k, h0NegK.x, -h0NegK.y);
+
+    float omega = Dispersion(kMag);
+    float invK = (kMag > 0.000001) ? 1.0 / kMag : 0.0;
+    _WavesData[br] = float4(k.x, invK, k.y, omega);
+}
+
+[numthreads(8, 8, 1)]
+void CalculateTimeSpectrum(uint3 id : SV_DispatchThreadID)
+{
+    int2 xy = int2(id.xy);
+    int N = _Size;
+    if (xy.x >= N || xy.y >= N)
+        return;
+
+    float4 wave = _WavesData[xy];
+    float omegaRaw = wave.w;
+    // Guard: a non-finite omega (or time) would poison the whole IFFT with NaN.
+    float omega = isfinite(omegaRaw) ? omegaRaw : 0.0;
+
+    // h(k, t) = h0(k) * exp(i*omega*t) + conj(h0(-k)) * exp(-i*omega*t)
+    float phase = omega * _Time;
+    float2 expIwt = float2(cos(phase), sin(phase));
+    float2 expNegIwt = float2(expIwt.x, -expIwt.y);
+
+    float4 h0data = _H0K[xy];
+    float2 h0k = h0data.xy;
+    float2 h0NegKConj = h0data.zw;
+
+    float2 term1 = ComplexMul(h0k, expIwt);
+    float2 term2 = ComplexMul(h0NegKConj, expNegIwt);
+    float2 ht = term1 + term2;
+
+    // Never let a bad mode reach the FFT.
+    if (!isfinite(ht.x) || !isfinite(ht.y))
+        ht = float2(0, 0);
+
+    // .zw are unused by the FFT and carry raw diagnostics.
+    _Ht[xy] = float4(ht, omegaRaw, h0data.z);
+}

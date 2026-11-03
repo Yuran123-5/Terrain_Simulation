@@ -379,6 +379,8 @@
 "Assets/Material/PostOutLine.cs"
 "Assets/Material/sortArr.cs"
 "Assets/Material/Terrain.cs"
+"Assets/Scripts/GridMeshGenerator.cs"
+"Assets/Scripts/TerrainOcean.cs"
 -langversion:9.0
 /deterministic
 /optimize-

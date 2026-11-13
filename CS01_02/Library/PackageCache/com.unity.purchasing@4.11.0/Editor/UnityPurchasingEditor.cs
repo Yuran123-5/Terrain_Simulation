@@ -103,7 +103,7 @@ namespace UnityEditor.Purchasing
                 }
                 else if (m_SearchRequestOfAvailablePackages.Status >= StatusCode.Failure)
                 {
-                    Debug.LogError(m_SearchRequestOfAvailablePackages.Error.message);
+                    //Debug.LogError(m_SearchRequestOfAvailablePackages.Error.message);
                 }
             }
         }

@@ -1,0 +1,27 @@
+#pragma kernel TextureToBuffer
+#pragma kernel BufferToTexture
+
+int N;
+RWTexture2D<float4> res;
+RWStructuredBuffer<float2> buf;
+
+[numthreads(8,8,1)]
+void TextureToBuffer(uint3 id : SV_DispatchThreadID)
+{
+    uint2 uv = id.xy;
+    if(uv.x>= N || uv.y >= N)
+        return;
+    int index = uv.y * N + uv.x;
+    buf[index] = res[uv].xy;
+}
+
+[numthreads(8,8,1)]
+void BufferToTexture(uint3 id : SV_DispatchThreadID)
+{
+    uint2 uv = id.xy;
+    if(uv.x>= N || uv.y >= N)
+        return;
+    
+    int index = uv.y * N + uv.x;
+    res[uv] = float4(buf[index], 0, 0);
+}

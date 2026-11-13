@@ -1,0 +1,58 @@
+﻿#pragma kernel Phillips
+#pragma kernel ShiftPhase
+
+#define PI 3.14159265359f
+
+RWTexture2D<float4> Result;
+Texture2D<float4> H_0_Tex; // ✅只读！！
+
+float OceanSize;
+int N;
+float Gravity = 9.81f;
+float t;
+
+float2 ComplexMul(float2 a, float2 b)
+{
+    return float2(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x);
+}
+
+[numthreads(8, 8, 1)]
+void Phillips(uint3 id : SV_DispatchThreadID)
+{
+    int2 uv = id.xy;
+    if (uv.x >= N || uv.y >= N)
+        return;
+    float deltaK = 2.0f * PI / OceanSize;
+    int nx = uv.x - N / 2;
+    int ny = uv.y - N / 2;
+    
+    int2 mirrorUv = int2((N - uv.x + N) % N, (N - uv.y + N) % N);
+    float2 h_0_uv = H_0_Tex[uv].xy;
+    float2 h_0_conj_uv = H_0_Tex[mirrorUv].xy;
+    
+    float2 k_vec = float2(nx, ny) * deltaK;
+    float k_mod = length(k_vec);
+    
+    float w = sqrt(Gravity * k_mod);
+    float wt = w * t;
+    
+    float2 e_iwt = float2(cos(wt), sin(wt));
+    float2 e_minus_iwt = float2(cos(wt), -sin(wt));
+    
+    float2 temp1 = ComplexMul(h_0_uv, e_iwt);
+    float2 temp2 = ComplexMul(h_0_conj_uv, e_minus_iwt);
+    
+    float2 h_hat = temp1 + temp2;
+    Result[uv] = float4(h_hat, 0, 0);
+}
+
+[numthreads(8, 8, 1)]
+void ShiftPhase(uint3 id : SV_DispatchThreadID)
+{
+    int2 uv = id.xy;
+    if (uv.x >= N || uv.y >= N)
+        return;
+    float sign = ((uv.x + uv.y) % 2 == 0) ? 1.0f : -1.0f;
+    float2 c = Result[uv].xy;
+    Result[uv].xy = c * sign;
+}

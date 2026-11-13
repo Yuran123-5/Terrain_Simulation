@@ -1,0 +1,120 @@
+#pragma kernel Phillips_Start
+#pragma kernel Phillips
+#pragma kernel ShiftPhase
+
+#define PI 3.14159265359
+#define A_PHILLIPS 0.0081 
+
+RWTexture2D<float4> Result;
+RWTexture2D<float4> H_0_Tex;
+
+float OceanSize;
+int N;
+float Gravity = 9.81;
+float WindSpeed = 1.0;
+float2 WindDir;
+float t;
+
+float2 Hash22(float2 p)
+{
+    p = frac(p * float2(234.34, 435.345));
+    p += dot(p, p + 34.23);
+    return frac(float2(p.x * p.y, p.y * p.x));
+}
+
+float2 ComplexMul(float2 a, float2 b)
+{
+    return float2(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x);
+}
+
+[numthreads(8, 8, 1)]
+void Phillips_Start(uint3 id : SV_DispatchThreadID)
+{
+    int2 uv = id.xy;
+    float deltaK = 2 * PI / OceanSize;
+
+    int nx = uv.x - N / 2;
+    int ny = uv.y - N / 2;
+    int2 mirrorUv = int2((N - uv.x + N) % N, (N - uv.y + N) % N);
+    float2 k_vec = float2(nx, ny) * deltaK;
+    
+    float k_mod = length(k_vec);
+    float ph = 0;
+
+    if (uv.x > mirrorUv.x || (uv.x == mirrorUv.x && uv.y > mirrorUv.y))
+        return;
+
+    if (k_mod > 0.0001f)
+    {
+        float k_hat = normalize(k_vec);
+        float2 wind_dir = normalize(WindDir);
+        float dotW = dot(k_hat, wind_dir);
+        float k_4 = pow(k_mod, 4);
+        float L = pow(WindSpeed, 2) / Gravity;
+        float k_L = k_mod * L;
+        ph = A_PHILLIPS * exp((-1.0f) / (pow(k_L, 2))) / k_4 * pow(abs(dotW), 2);
+    }
+    float2 u = Hash22(uv);
+    u.x = max(u.x, 1e-6f); 
+    float phi_r = sqrt(-2 * log(u.x)) * cos(2 * PI * u.y);
+    float phi_i = sqrt(-2 * log(u.x)) * sin(2 * PI * u.y);
+    float amp = sqrt(ph * deltaK * deltaK);
+    float xiScale = rsqrt(2.0);
+    float2 h0 = float2(phi_r, phi_i) * amp * xiScale;
+    float2 h0_conj = float2(h0.x, -h0.y);
+    
+    if (all(uv == mirrorUv))
+    {
+        h0.y = 0;
+        H_0_Tex[uv] = float4(h0, 0, 0);
+    }
+    else
+    {
+        H_0_Tex[uv] = float4(h0, 0, 0);
+        H_0_Tex[mirrorUv] = float4(h0_conj, 0, 0);
+    }
+}
+
+[numthreads(8, 8, 1)]
+void Phillips(uint3 id : SV_DispatchThreadID)
+{
+    int2 uv = id.xy;
+    if (uv.x >= N || uv.y >= N)
+        return;
+    float deltaK = 2 * PI / OceanSize;
+    int nx = uv.x - N / 2;
+    int ny = uv.y - N / 2;
+    
+    int2 mirrorUv = int2((N - uv.x + N) % N, (N - uv.y + N) % N);
+    float2 h_0_uv = H_0_Tex[uv].xy;
+    float2 h_0_conj_uv = H_0_Tex[mirrorUv].xy;
+    
+    float2 k_vec = float2(nx, ny) * deltaK;
+    float k_mod = length(k_vec);
+    
+    float w = sqrt(Gravity * k_mod);
+    float wt = w * t;
+    
+    float2 e_iwt = float2(cos(wt), sin(wt));
+    float2 e_minus_iwt = float2(cos(wt), -sin(wt));
+    
+    float2 temp1 = ComplexMul(h_0_uv, e_iwt);
+    float2 temp2 = ComplexMul(h_0_conj_uv, e_minus_iwt);
+    
+    float2 h_hat = temp1 + temp2;
+    Result[uv] = float4(h_hat, 0, 0);
+}
+
+[numthreads(8, 8, 1)]
+void ShiftPhase(uint3 id : SV_DispatchThreadID)
+{
+    int2 uv = id.xy;
+    if (uv.x >= N || uv.y >= N)
+        return;
+
+    float sign = ((uv.x + uv.y) % 2 == 0) ? 1.0 : -1.0;
+    float4 val = Result[uv];
+    float2 c = val.xy;
+    val.xy = c * sign;
+    Result[uv] = val; 
+}

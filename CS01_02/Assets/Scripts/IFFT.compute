@@ -1,142 +1,60 @@
-#pragma kernel BitReverse_Row
-#pragma kernel Butterfly_Row
-#pragma kernel BitReverse_Col
-#pragma kernel Butterfly_Col
-#pragma kernel Normalize2D
-
+#pragma kernel FFTRow
+#pragma kernel FFTCol
 #define PI 3.14159265359
 
-RWStructuredBuffer<float2> buf;
-
 int N;
-int s;
-int inv;
+int Stage;
+
+RWTexture2D<float4> In;
+RWTexture2D<float4> Out;
 
 float2 ComplexMul(float2 a, float2 b)
 {
     return float2(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x);
 }
 
-[numthreads(256,1,1)]
-void BitReverse_Row(uint3 id : SV_DispatchThreadID)
+float2 W(int n, int k)
 {
-    uint index = id.x;
-    if(index>=N*N)
-        return;
-    uint y = index / N;
-    uint x = index % N;
-    
-    int bitCnt = log2(N);
-    uint rev = 0;
-    uint k = x;
-    for (int b = 0; b < bitCnt;b++)
-    {
-        rev = (rev<<1)| (k & 1);
-        k >>= 1;
-    }
-    if(x<rev)
-    {
-        uint i0 = y * N + x;
-        uint i1 = y * N + rev;
-        float2 t = buf[i0];
-        buf[i0] = buf[i1];
-        buf[i1] = t;
-    }
+    float ang = 2.0 * PI * k / n;
+    return float2(cos(ang), sin(ang));
 }
 
-[numthreads(256, 1, 1)]
-void Butterfly_Row(uint3 id : SV_DispatchThreadID)
+[numthreads(8, 1, 1)]
+void FFTRow(uint3 id : SV_DispatchThreadID)
 {
-    uint idx = id.x;
-    if (idx >= N * N)
-        return;
-    uint y = idx / N;
-    uint x = idx % N;
-    int h= s / 2;
-
-    int grp = x / s;
-    int posInGrp = x % s;
-    if (posInGrp >= h)
+    int x = int(id.x);
+    int row = int(id.y); 
+    if (x >= N || row >= N)
         return;
 
-    int x0 = grp * s + posInGrp;
-    int x1 = x0 + h;
-    uint i0 = y * N + x0;
-    uint i1 = y * N + x1;
+    int m = 1 << Stage;
+    int mh = m >> 1;
+    int block = (x / m) * m;
+    int off = x - block;
 
-    float ang = 2.0 * PI * posInGrp / s * inv;
-    float2 w = float2(cos(ang), sin(ang));
+    float2 a = In[int2(block + off, row)].xy;
+    float2 b = ComplexMul(In[int2(block + off + mh, row)].xy, W(m, off));
+    float2 res = (off < mh) ? (a + b) : (a - b);
 
-    float2 a = buf[i0];
-    float2 b = ComplexMul(w, buf[i1]);
-    buf[i0] = a + b;
-    buf[i1] = a - b;
+    Out[int2(x, row)] = float4(res, 0, 0);
 }
 
-[numthreads(256, 1, 1)]
-void BitReverse_Col(uint3 id : SV_DispatchThreadID)
+[numthreads(1, 8, 1)]
+void FFTCol(uint3 id : SV_DispatchThreadID)
 {
-    uint idx = id.x;
-    if (idx >= N * N)
-        return;
-    uint x = idx % N;
-    uint y = idx / N;
-
-    int bitCnt = log2(N);
-    uint rev = 0;
-    uint k = y;
-    for (int b = 0; b < bitCnt; b++)
-    {
-        rev = (rev << 1) | (k & 1);
-        k >>= 1;
-    }
-    if (y < rev)
-    {
-        uint i0 = y * N + x;
-        uint i1 = rev * N + x;
-        float2 t = buf[i0];
-        buf[i0] = buf[i1];
-        buf[i1] = t;
-    }
-}
-
-[numthreads(256, 1, 1)]
-void Butterfly_Col(uint3 id : SV_DispatchThreadID)
-{
-    uint idx = id.x;
-    if (idx >= N * N)
-        return;
-    uint x = idx % N;
-    uint y = idx / N;
-    int h= s / 2;
-
-    int grp = y / s;
-    int posInGrp = y % s;
-    if (posInGrp >= h)
+    int y = int(id.y);
+    int col = int(id.x);
+    if (y >= N || col >= N)
         return;
 
-    int y0 = grp * s + posInGrp;
-    int y1 = y0 + h;
-    uint i0 = y0 * N + x;
-    uint i1 = y1 * N + x;
+    int m = 1 << Stage;
+    int mh = m >> 1;
+    int block = (y / m) * m;
+    int off = y - block;
 
-    float ang = 2.0 * PI * posInGrp / s * inv;
-    float2 w = float2(cos(ang), sin(ang));
+    float2 a = In[int2(col, block + off)].xy;
+    float2 b = ComplexMul(In[int2(col, block + off + mh)].xy, W(m, off));
+    float2 res = (off < mh) ? (a + b) : (a - b);
 
-    float2 a = buf[i0];
-    float2 b = ComplexMul(w, buf[i1]);
-    buf[i0] = a + b;
-    buf[i1] = a - b;
-}
-
-[numthreads(256, 1, 1)]
-void Normalize2D(uint3 id : SV_DispatchThreadID)
-{
-    uint idx = id.x;
-    if (idx >= N * N)
-        return;
-    if (inv == -1)
-    {
-        buf[idx] /= (N * N);
-    }
+    Out[int2(col, y)] = float4(res, 0, 0);
 }

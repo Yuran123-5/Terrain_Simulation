@@ -1,230 +1,196 @@
 using UnityEngine;
+using UnityEngine.Rendering;
 
-public class TerrainOcean2 : MonoBehaviour
+public class TerrainOceanTextureFFT : MonoBehaviour
 {
+    [Header("FFT")]
+    public int N = 256;
+    [Header("ComputeShader")]
+    public ComputeShader phillipsCS;
+    public ComputeShader fftCS;
     public Terrain terrain;
 
-    [Header("ComputeShader")]
-    public ComputeShader IFFTCS;
-    public ComputeShader PHILLIPSCS;
-    public ComputeShader TTOBCS;
-
-    [Header("FFT 分辨率（必须是2的幂，256/512）")]
-    public int N = 256;
-
-    [Header("海洋物理参数")]
+    [Header("Ocean Params")]
     public float oceanSize = 256f;
     public float windSpeed = 8f;
     public Vector2 windDir = new Vector2(1, 0);
-    public float waveHeightScale = 2f;  // 海浪振幅缩放，控制浪高低
-    public float waveBaseOffset = 1f;   // 偏移，把负数高度抬到0以上，适配terrain[0,1]
+    public float waveHeightScale = 2f;
+    public float seaLevel = 0.5f;
 
-    // 资源
-    private RenderTexture resultRT;
-    private RenderTexture terrainHeightRT;
-    private ComputeBuffer fftBuf;
     private RenderTexture h0RT;
+    private RenderTexture htFreqRT;
+    private RenderTexture fftPing;
+    private RenderTexture fftPong;
+    private RenderTexture waveSpatialRT;
 
-    // Phillips kernel
-    private int kPhillipsStart;
-    private int kPhillips;
-    private int kShiftPhase;
+    private int kernelInitH0;
+    private int kernelUpdateHt;
+    private int kernelFFTRow;
+    private int kernelFFTCol;
 
-    // Texture <-> Buffer
-    private int kTexToBuf;
-    private int kBufToTex;
-
-    // IFFT kernel
-    private int kBitRevRow;
-    private int kButterflyRow;
-    private int kBitRevCol;
-    private int kButterflyCol;
-    private int kNormalize;
+    private int stageCount;
+    private bool ready;
+    private float[,] heights;
+    private int terrainRes;
+    private bool readbackPending;
 
     void Start()
     {
-        // 1. 创建RenderTexture
-        resultRT = new RenderTexture(N, N, 0, RenderTextureFormat.RGFloat);
-        resultRT.enableRandomWrite = true;
-        resultRT.Create();
+        if (!Mathf.IsPowerOfTwo(N))
+        {
+            Debug.LogError("N必须是2的幂");
+            enabled = false;
+            return;
+        }
+        if (terrain == null)
+        {
+            Debug.LogError("赋值Terrain");
+            enabled = false;
+            return;
+        }
+        TerrainData td = terrain.terrainData;
+        terrainRes = td.heightmapResolution;
+        heights = new float[terrainRes, terrainRes];
 
-        terrainHeightRT = new RenderTexture(N, N, 0, RenderTextureFormat.RGFloat);
-        terrainHeightRT.enableRandomWrite = true;
-        terrainHeightRT.Create();
+        AllocRT();
+        FindKernels();
+        InitH0();
+        stageCount = (int)Mathf.Log(N, 2);
+        ready = true;
+    }
 
-        h0RT = new RenderTexture(N, N, 0, RenderTextureFormat.RGFloat);
-        h0RT.enableRandomWrite = true;
-        h0RT.Create();
+    void AllocRT()
+    {
+        h0RT = CreateRT(N);
+        htFreqRT = CreateRT(N);
+        fftPing = CreateRT(N);
+        fftPong = CreateRT(N);
+        waveSpatialRT = CreateRT(N);
+    }
 
-        // 2. FFT buffer float2 (8字节)
-        fftBuf = new ComputeBuffer(N * N, 8);
+    RenderTexture CreateRT(int res)
+    {
+        var rt = new RenderTexture(res, res, 0, RenderTextureFormat.RGFloat, RenderTextureReadWrite.Linear);
+        rt.enableRandomWrite = true;
+        rt.wrapMode = TextureWrapMode.Repeat;
+        rt.filterMode = FilterMode.Point;
+        rt.useMipMap = false;
+        rt.Create();
+        return rt;
+    }
 
-        // ========= 取kernel索引 =========
-        kPhillipsStart = PHILLIPSCS.FindKernel("Phillips_Start");
-        kPhillips = PHILLIPSCS.FindKernel("Phillips");
-        kShiftPhase = PHILLIPSCS.FindKernel("ShiftPhase");
+    void FindKernels()
+    {
+        kernelInitH0 = phillipsCS.FindKernel("InitH0");
+        kernelUpdateHt = phillipsCS.FindKernel("UpdateHt");
+        kernelFFTRow = fftCS.FindKernel("FFTRow");
+        kernelFFTCol = fftCS.FindKernel("FFTCol");
+    }
 
-        kTexToBuf = TTOBCS.FindKernel("TextureToBuffer");
-        kBufToTex = TTOBCS.FindKernel("BufferToTexture");
-
-        kBitRevRow = IFFTCS.FindKernel("BitReverse_Row");
-        kButterflyRow = IFFTCS.FindKernel("Butterfly_Row");
-        kBitRevCol = IFFTCS.FindKernel("BitReverse_Col");
-        kButterflyCol = IFFTCS.FindKernel("Butterfly_Col");
-        kNormalize = IFFTCS.FindKernel("Normalize2D");
-
-        // 只初始化一次H0频谱
-        DispatchPhillipsStart();
+    void InitH0()
+    {
+        phillipsCS.SetInt("N", N);
+        phillipsCS.SetFloat("OceanSize", oceanSize);
+        phillipsCS.SetFloat("Gravity", 9.81f);
+        phillipsCS.SetFloat("WindSpeed", windSpeed);
+        phillipsCS.SetVector("WindDir", windDir);
+        int group = N / 8;
+        phillipsCS.SetTexture(kernelInitH0, "H0Out", h0RT);
+        phillipsCS.Dispatch(kernelInitH0, group, group, 1);
     }
 
     void Update()
     {
+        if (!ready || readbackPending) return;
         float t = Time.time;
+        int group = N / 8;
 
         // 1. 更新频域 h(k,t)
-        DispatchPhillips(t);
-        // 2. fftshift相位转换
-        DispatchShiftPhase();
-        // 3. 纹理拷贝进buffer
-        DispatchTexToBuf();
-        // 4. 执行二维逆FFT
-        Run2DIFFT();
-        // 5. buffer拷回纹理（里面就是空域海面高度）
-        DispatchBufToTex();
+        phillipsCS.SetInt("N", N);
+        phillipsCS.SetFloat("Gravity", 9.81f);
+        phillipsCS.SetFloat("t", t);
+        phillipsCS.SetTexture(kernelUpdateHt, "H0In", h0RT);
+        phillipsCS.SetTexture(kernelUpdateHt, "HtOut", htFreqRT);
+        phillipsCS.Dispatch(kernelUpdateHt, group, group, 1);
 
-        // 6. 把RT高度数据写入Terrain
-        UploadToTerrain();
+        // 2. 2D IFFT PingPong
+        RunIFFT(htFreqRT, waveSpatialRT);
+
+        // 3. 异步回读
+        readbackPending = true;
+        AsyncGPUReadback.Request(waveSpatialRT, 0, TextureFormat.RGFloat, OnReadback);
     }
 
-    void DispatchPhillipsStart()
+    void RunIFFT(RenderTexture src, RenderTexture dst)
     {
-        PHILLIPSCS.SetInt("N", N);
-        PHILLIPSCS.SetFloat("OceanSize", oceanSize);
-        PHILLIPSCS.SetFloat("WindSpeed", windSpeed);
-        PHILLIPSCS.SetVector("WindDir", windDir);
+        RenderTexture inBuf = src;
+        RenderTexture outBuf = fftPing;
+        fftCS.SetInt("N", N);
+        // fftCS.SetInt("Inv", 1); // 删掉！compute里没有Inv参数
 
-        PHILLIPSCS.SetTexture(kPhillipsStart, "H_0_Tex", h0RT);
-        PHILLIPSCS.SetTexture(kPhillipsStart, "Result", resultRT);
-
-        int group = Mathf.CeilToInt(N / 8f);
-        PHILLIPSCS.Dispatch(kPhillipsStart, group, group, 1);
-    }
-
-    void DispatchPhillips(float t)
-    {
-        PHILLIPSCS.SetInt("N", N);
-        PHILLIPSCS.SetFloat("OceanSize", oceanSize);
-        PHILLIPSCS.SetFloat("Gravity", 9.81f);
-        PHILLIPSCS.SetFloat("t", t);
-
-        PHILLIPSCS.SetTexture(kPhillips, "H_0_Tex", h0RT);
-        PHILLIPSCS.SetTexture(kPhillips, "Result", resultRT);
-
-        int group = Mathf.CeilToInt(N / 8f);
-        PHILLIPSCS.Dispatch(kPhillips, group, group, 1);
-    }
-
-    void DispatchShiftPhase()
-    {
-        PHILLIPSCS.SetInt("N", N);
-        PHILLIPSCS.SetTexture(kShiftPhase, "Result", resultRT);
-        int group = Mathf.CeilToInt(N / 8f);
-        PHILLIPSCS.Dispatch(kShiftPhase, group, group, 1);
-    }
-
-    void DispatchTexToBuf()
-    {
-        TTOBCS.SetInt("N", N);
-        TTOBCS.SetTexture(kTexToBuf, "res", resultRT);
-        TTOBCS.SetBuffer(kTexToBuf, "buf", fftBuf);
-        int group = Mathf.CeilToInt(N / 8f);
-        TTOBCS.Dispatch(kTexToBuf, group, group, 1);
-    }
-
-    void DispatchBufToTex()
-    {
-        TTOBCS.SetInt("N", N);
-        TTOBCS.SetBuffer(kBufToTex, "buf", fftBuf);
-        TTOBCS.SetTexture(kBufToTex, "res", terrainHeightRT);
-        int group = Mathf.CeilToInt(N / 8f);
-        TTOBCS.Dispatch(kBufToTex, group, group, 1);
-    }
-
-    void Run2DIFFT()
-    {
-        float inv = -1f;
-        IFFTCS.SetInt("N", N);
-        IFFTCS.SetFloat("inv", inv);
-        IFFTCS.SetBuffer(kBitRevRow, "buf", fftBuf);
-
-        // 行BitReverse
-        IFFTCS.Dispatch(kBitRevRow, Mathf.CeilToInt(N * N / 256f), 1, 1);
         // 行蝶形
-        for (int s = 2; s <= N; s <<= 1)
+        for (int s = 0; s < stageCount; s++)
         {
-            IFFTCS.SetInt("s", s);
-            IFFTCS.SetBuffer(kButterflyRow, "buf", fftBuf);
-            IFFTCS.Dispatch(kButterflyRow, Mathf.CeilToInt(N * N / 256f), 1, 1);
+            fftCS.SetInt("Stage", s);
+            fftCS.SetTexture(kernelFFTRow, "In", inBuf);
+            fftCS.SetTexture(kernelFFTRow, "Out", outBuf);
+            // 修复Dispatch (N/8, N, 1)
+            fftCS.Dispatch(kernelFFTRow, N / 8, N, 1);
+            Swap(ref inBuf, ref outBuf);
         }
-
-        // 列BitReverse
-        IFFTCS.SetBuffer(kBitRevCol, "buf", fftBuf);
-        IFFTCS.Dispatch(kBitRevCol, Mathf.CeilToInt(N * N / 256f), 1, 1);
         // 列蝶形
-        for (int s = 2; s <= N; s <<= 1)
+        for (int s = 0; s < stageCount; s++)
         {
-            IFFTCS.SetInt("s", s);
-            IFFTCS.SetBuffer(kButterflyCol, "buf", fftBuf);
-            IFFTCS.Dispatch(kButterflyCol, Mathf.CeilToInt(N * N / 256f), 1, 1);
+            fftCS.SetInt("Stage", s);
+            fftCS.SetTexture(kernelFFTCol, "In", inBuf);
+            fftCS.SetTexture(kernelFFTCol, "Out", outBuf);
+            // 修复Dispatch (N, N/8, 1)
+            fftCS.Dispatch(kernelFFTCol, N, N / 8, 1);
+            Swap(ref inBuf, ref outBuf);
         }
-
-        // 归一化
-        IFFTCS.SetBuffer(kNormalize, "buf", fftBuf);
-        IFFTCS.Dispatch(kNormalize, Mathf.CeilToInt(N * N / 256f), 1, 1);
+        Graphics.CopyTexture(inBuf, dst);
     }
 
-    void UploadToTerrain()
+    void Swap(ref RenderTexture a, ref RenderTexture b)
     {
-        // 从RT读取像素
-        RenderTexture.active = terrainHeightRT;
-        Texture2D readTex = new Texture2D(N, N, TextureFormat.RGFloat, false);
-        readTex.ReadPixels(new Rect(0, 0, N, N), 0, 0);
-        readTex.Apply();
-        RenderTexture.active = null;
+        var tmp = a; a = b; b = tmp;
+    }
 
-        // 拿到terrain高度数组
+    void OnReadback(AsyncGPUReadbackRequest req)
+    {
+        readbackPending = false;
+        if (req.hasError || !req.done) return;
+        var data = req.GetData<float>();
+        float invN2 = 1.0f / (N * N);
         TerrainData td = terrain.terrainData;
-        int terrainRes = td.heightmapResolution;
-        float[,] heights = new float[terrainRes, terrainRes];
+        float step = (float)(N - 1) / (terrainRes - 1);
 
-        // 采样：把IFFT输出的高度映射到 0~1
         for (int y = 0; y < terrainRes; y++)
         {
+            int sy = Mathf.RoundToInt(y * step);
+            sy = Mathf.Clamp(sy, 0, N - 1);
             for (int x = 0; x < terrainRes; x++)
             {
-                // 把terrain坐标映射到N分辨率的uv
-                float u = (float)x / (terrainRes - 1);
-                float v = (float)y / (terrainRes - 1);
-                Color c = readTex.GetPixelBilinear(u, v);
-                float waveH = c.r; // 实部是高度
-
-                // 核心映射：waveH是正负海浪值 → [0,1]
-                float mapped = (waveH + waveBaseOffset) / (2f * waveBaseOffset);
-                mapped *= waveHeightScale;
-
-                mapped = Mathf.Clamp01(mapped);
-                heights[y, x] = mapped;
+                int sx = Mathf.RoundToInt(x * step);
+                sx = Mathf.Clamp(sx, 0, N - 1);
+                float raw = data[(sy * N + sx) * 2] * invN2;
+                float h = seaLevel + raw * waveHeightScale;
+                heights[y, x] = Mathf.Clamp01(h);
             }
         }
         td.SetHeights(0, 0, heights);
-        Destroy(readTex);
     }
 
     void OnDestroy()
     {
-        if (fftBuf != null) fftBuf.Release();
-        Destroy(resultRT);
-        Destroy(terrainHeightRT);
-        Destroy(h0RT);
+        ReleaseRT(h0RT);
+        ReleaseRT(htFreqRT);
+        ReleaseRT(fftPing);
+        ReleaseRT(fftPong);
+        ReleaseRT(waveSpatialRT);
+    }
+    void ReleaseRT(RenderTexture rt)
+    {
+        if (rt != null) { rt.Release(); Destroy(rt); }
     }
 }

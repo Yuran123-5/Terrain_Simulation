@@ -3,10 +3,10 @@ using UnityEngine;
 [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
 public class GridMeshGenerator : MonoBehaviour
 {
-    [Header("Íø¸ñ²ÎÊý")]
-    [Tooltip("¸ñ×ÓÊýÁ¿ N£¬N x N µÄÍø¸ñ")]
+    [Header("ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½")]
+    [Tooltip("ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ Nï¿½ï¿½N x N ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½")]
     public int gridN = 10;
-    [Tooltip("Ã¿¸ö¸ñ×ÓµÄ³ß´ç")]
+    [Tooltip("Ã¿ï¿½ï¿½ï¿½ï¿½ï¿½ÓµÄ³ß´ï¿½")]
     public float cellSize = 1f;
 
     private Mesh _gridMesh;
@@ -16,7 +16,7 @@ public class GridMeshGenerator : MonoBehaviour
         GenerateGridMesh();
     }
 
-    [ContextMenu("ÖØÐÂÉú³ÉÍø¸ñ")]
+    [ContextMenu("ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½")]
     public void GenerateGridMesh()
     {
         if (gridN < 1) gridN = 1;
@@ -27,8 +27,7 @@ public class GridMeshGenerator : MonoBehaviour
         int vertexCount = (gridN + 1) * (gridN + 1);
         Vector3[] vertices = new Vector3[vertexCount];
         Vector2[] uvs = new Vector2[vertexCount];
-
-        // ¶¥µã + UV
+        // ï¿½ï¿½ï¿½ï¿½ + UV
         for (int y = 0; y <= gridN; y++)
         {
             for (int x = 0; x <= gridN; x++)
@@ -39,7 +38,7 @@ public class GridMeshGenerator : MonoBehaviour
             }
         }
 
-        // Èý½ÇÐÎ£ºÃ¿¸ö¸ñ×Ó 2 ¸öÈý½Ç£¬6 ¸öË÷Òý
+        // ï¿½ï¿½ï¿½ï¿½ï¿½Î£ï¿½Ã¿ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ 2 ï¿½ï¿½ï¿½ï¿½ï¿½Ç£ï¿½6 ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
         int[] triangles = new int[gridN * gridN * 6];
         int triIndex = 0;
         for (int y = 0; y < gridN; y++)
@@ -51,11 +50,11 @@ public class GridMeshGenerator : MonoBehaviour
                 int v2 = (y + 1) * (gridN + 1) + x;
                 int v3 = v2 + 1;
 
-                // Èý½Ç 1: v0, v2, v1
+                // ï¿½ï¿½ï¿½ï¿½ 1: v0, v2, v1
                 triangles[triIndex++] = v0;
                 triangles[triIndex++] = v2;
                 triangles[triIndex++] = v1;
-                // Èý½Ç 2: v1, v2, v3
+                // ï¿½ï¿½ï¿½ï¿½ 2: v1, v2, v3
                 triangles[triIndex++] = v1;
                 triangles[triIndex++] = v2;
                 triangles[triIndex++] = v3;

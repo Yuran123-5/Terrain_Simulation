@@ -1,0 +1,141 @@
+#pragma kernel ShallowWaveFunc
+#pragma kernel CopyTerrainHeight
+#pragma kernel InjectGaussian
+
+RWTexture2D<float> H_Cur;
+RWTexture2D<float> H_1_last;
+RWTexture2D<float> H_2_last;
+
+Texture2D<float> _TerrainHeightMap;
+float Daming;
+float alpha;
+float beta;
+
+Texture2D<float> _SourceHeightmap;
+RWTexture2D<float> _TargetHeightmap;
+
+Texture2D<float> _SolidMask;
+
+RWTexture2D<float> _InjectionTarget;
+float2 _InjectionCenter;
+float _InjectionDelta;
+float _InjectionSigma;
+
+[numthreads(8, 8, 1)]
+void CopyTerrainHeight(uint3 id : SV_DispatchThreadID)
+{
+    uint w, h;
+    _SourceHeightmap.GetDimensions(w, h);
+
+    if (id.x >= w || id.y >= h)
+        return;
+
+    float height = _SourceHeightmap.Load(int3(id.xy, 0)).r;
+
+    _TargetHeightmap[id.xy] = height;
+}
+
+int MirrorCoord(int v, int maxInd)
+{
+    if (v < 0)
+        return -v;
+    if (v > maxInd)
+        return 2 * maxInd - v;
+    return v;
+}
+
+bool IsSolid(int x, int y, int maxInd)
+{
+    // 边界保护
+    if (x < 0 || x > maxInd || y < 0 || y > maxInd)
+        return true;
+
+    // 读取遮罩纹理的 R 通道，如果大于 0.5 就是白色（固体）
+    return _SolidMask.Load(int3(x, y, 0)).r > 0.5;
+}
+
+float GetGridHeight(RWTexture2D<float> map, int x, int y, int maxInd,float boundHeight)
+{
+    float result = boundHeight;
+
+    if (x < 0 || x > maxInd || y < 0 || y > maxInd)
+    {
+        int mx = clamp(MirrorCoord(x, maxInd), 0, maxInd);
+        int my = clamp(MirrorCoord(y, maxInd), 0, maxInd);
+        result = IsSolid(mx, my, maxInd) ? boundHeight : map[int2(mx, my)];
+    }
+    else
+    {
+        result = IsSolid(x, y, maxInd) ? boundHeight : map[int2(x, y)];
+    }
+
+    return result;
+}
+
+[numthreads(8,8,1)]
+void ShallowWaveFunc(uint3 id: SV_DispatchThreadID)
+{
+    uint w, h;
+    H_1_last.GetDimensions(w, h);
+    if (id.x >= w || id.y >= h)
+        return;
+
+    int maxInd = (int) w - 1;
+
+    int2 uv = int2(id.xy);
+    int x = uv.x;
+    int y = uv.y;
+    //float terrainNormalizedHeight = _TerrainHeightMap.Load(int3(uv, 0)).r;
+    float h_t1 = H_1_last[uv];
+    float h_t2 = H_2_last[uv];
+
+    // 与 CPU 版一致：固体内部不参与波动，直接保持当前水位。
+    if (IsSolid(x, y, maxInd))
+    {
+        H_Cur[uv] = h_t1;
+        return;
+    }
+
+    float h_4n = 0;
+    h_4n += GetGridHeight(H_1_last, x - 1, y, maxInd,h_t1);
+    h_4n += GetGridHeight(H_1_last, x + 1, y, maxInd,h_t1);
+    h_4n += GetGridHeight(H_1_last, x, y - 1, maxInd,h_t1);
+    h_4n += GetGridHeight(H_1_last, x, y + 1, maxInd,h_t1);
+
+    float h_new = Daming * (h_t1 + beta * (h_t1 - h_t2) + alpha * (h_4n - 4 * h_t1));
+    H_Cur[uv] = h_new;
+}
+
+[numthreads(8,8,1)]
+void InjectGaussian(uint3 id: SV_DispatchThreadID)
+{
+    uint w, h;
+    _InjectionTarget.GetDimensions(w, h);
+    if (id.x >= w || id.y >= h)
+        return;
+
+    int2 uv = int2(id.xy);
+    if (_SolidMask.Load(int3(uv, 0)).r > 0.5)
+        return;
+
+    int2 center = int2(round(_InjectionCenter));
+    int2 offset = int2(id.xy) - center;
+
+    if (_InjectionSigma <= 0.0)
+    {
+        // 与 CPU 的 InjectDisturbance 一致：radius <= 0 时注入最近格。
+        if (offset.x == 0 && offset.y == 0)
+            _InjectionTarget[uv] += _InjectionDelta;
+        return;
+    }
+
+    int radius = (int)ceil(_InjectionSigma);
+    if (abs(offset.x) > radius || abs(offset.y) > radius)
+        return;
+
+    // 与 CPU 的 InjectGaussian 一致：整数中心、方形采样窗口、无尾部截断。
+    float distanceSquared = float(offset.x * offset.x + offset.y * offset.y);
+    float twoSigmaSquared = 2.0 * _InjectionSigma * _InjectionSigma;
+    float gaussian = exp(-distanceSquared / twoSigmaSquared);
+    _InjectionTarget[uv] += _InjectionDelta * gaussian;
+}

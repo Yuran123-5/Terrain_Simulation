@@ -381,6 +381,7 @@
 "Assets/Material/Terrain.cs"
 "Assets/Scripts/GridMeshGenerator.cs"
 "Assets/Scripts/ShallowWave.cs"
+"Assets/Scripts/ShallowWaveGPU.cs"
 "Assets/Scripts/TerrainOcean.cs"
 "Assets/Scripts/TerrainOcean2.cs"
 -langversion:9.0

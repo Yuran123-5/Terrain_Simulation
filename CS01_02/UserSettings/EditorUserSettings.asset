@@ -6,34 +6,43 @@ EditorUserSettings:
   serializedVersion: 4
   m_ConfigSettings:
     RecentlyUsedSceneGuid-0:
-      value: 5755040503040c0e590b5e7047705944434e487e2f7971697b7e4f61b0b6323b
-      flags: 0
-    RecentlyUsedSceneGuid-1:
-      value: 5601000300025c5f0b5c0d7143215b4444151a7e7c707f677b7f4a64b4b8656b
-      flags: 0
-    RecentlyUsedSceneGuid-2:
-      value: 5b57055756505f0a5d08557311220e44174e1b79792924627d7d4e6be1b8653b
-      flags: 0
-    RecentlyUsedSceneGuid-3:
       value: 0702065e5d535e5e0858592641720e444715417b2d7e75352e2d1963b1b26461
       flags: 0
-    RecentlyUsedSceneGuid-4:
+    RecentlyUsedSceneGuid-1:
       value: 550150070103515f095b582444735a44464f1e72787c7335747f1937b7e1316b
       flags: 0
+    RecentlyUsedSceneGuid-2:
+      value: 52550d045754085d5f57087112740844454f41287a2a76642f7c4d35e4b4316a
+      flags: 0
+    RecentlyUsedSceneGuid-3:
+      value: 545255020106585d0f565d2040270c44134e4f732d7e73662b7e1e6ab4b06d6e
+      flags: 0
+    RecentlyUsedSceneGuid-4:
+      value: 5601000300025c5f0b5c0d7143215b4444151a7e7c707f677b7f4a64b4b8656b
+      flags: 0
     RecentlyUsedSceneGuid-5:
-      value: 010252545057500e5b5a0e7045270c444116487d7b29726274714d6bb1b6613c
+      value: 5b57055756505f0a5d08557311220e44174e1b79792924627d7d4e6be1b8653b
       flags: 0
     RecentlyUsedSceneGuid-6:
       value: 5b53015300560f5d5a0f5b76447a0e444e4f4a79787c24687e2f4f67b3e4363a
       flags: 0
     RecentlyUsedSceneGuid-7:
-      value: 52550d045754085d5f57087112740844454f41287a2a76642f7c4d35e4b4316a
+      value: 010252545057500e5b5a0e7045270c444116487d7b29726274714d6bb1b6613c
       flags: 0
     RecentlyUsedSceneGuid-8:
       value: 57555157065008020c575b7313745a4444154c732e7b20312e7b4c67e3b63269
       flags: 0
     RecentlyUsedSceneGuid-9:
-      value: 545255020106585d0f565d2040270c44134e4f732d7e73662b7e1e6ab4b06d6e
+      value: 07010d5254065e0a545a5c7116200a4417161c292a2a25312c791b66b3b16d68
+      flags: 0
+    UnityEditor.ShaderGraph.Blackboard:
+      value: 18135939215a0a5004000b0e15254b524c030a3f2964643d120d1230e9e93a3fd6e826abbd3c3e302a07a37e0901373ae01e0008f707250d171df81a53a5405d419548954a9f494e924a459a984e80b1809a96e7e7c3e8cad7c5affce0f1e2d7f3f7b6febeeaa698e4ffb2f3a2fdf4cddbcff59ed784d185e0808183f0839e91c094df8289d7968bc490
+      flags: 0
+    UnityEditor.ShaderGraph.FloatingWindowsLayout2:
+      value: 181344140043005e1a220d3b1f364b524c0c5a27130c293326201334cee5322ca0bd30e8eb293a707b0fd0180b3d0a36fc0d3d04e649500d1002ee0b5dbd1d2c27c00ad113cb1e10e41f1addc80993b98d9884a69ae6d8f0d1cda9e8fbfefaf9f9dea3fdb9ade882f0f7b0e1e380cafbf2c3adc18e9cd285a2908b82ec879c84808fdc8e8ed0818980dbf8daf7dce5bdd1fbf5c4c0ebcffbcdcecce431e3fc3537323ee9a1a5ab
+      flags: 0
+    UnityEditor.ShaderGraph.InspectorWindow:
+      value: 18135939215a0a5004000b0e15254b524c1119263f2d6a722016393ce1eb3d36e5d339f9a5602b2e2c07a37e0901373ae01e0008f707250d171df81a53a5485d41895ac825e0100ec20313c0d91cddccd3d0c7efcca9bd80908fecb0f9cfddf1eff4e7a1b1eae482f0fcaee1e1928b86d888ed969b938796e38b888bef858a8a8d83d687c49a
       flags: 0
     vcSharedLogLevel:
       value: 0d5e400f0650

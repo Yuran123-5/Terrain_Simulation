@@ -9,7 +9,7 @@
 
 int _Size;
 int _Direction;   // 0 = inverse (e^{+i}), 1 = forward (e^{-i})
-int _Stage;       // stage index, butterfly half size s = 1 << _Stage
+int _Stage;       // stage index, butterfly half size s = 1 <p< _Stage
 
 RWTexture2D<float4> _BufferIn;
 RWTexture2D<float4> _BufferOut;

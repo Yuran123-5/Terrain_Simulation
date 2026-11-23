@@ -20,6 +20,8 @@ public class ShallowWaveGPU : MonoBehaviour
     public float Damping = 0.98f;
     public float alpha = 0.2f;
     public float beta = 1f;
+    [Tooltip("开启后使用粘性浅水公式；关闭时使用原来的弹性波动公式。")]
+    public bool useViscosityEquation = false;
     [Tooltip("当 alpha 和 beta 都为 0 时，自动使用 ShallowWave 参考场景的波动参数。")]
     public bool useCpuReferenceDefaults = true;
     [Header("相机配置")]
@@ -37,6 +39,10 @@ public class ShallowWaveGPU : MonoBehaviour
     public float injectInterval = 0.05f;
     [Tooltip("二维高斯分布的标准差（格）。")]
     public float clickRadius = 1.5f;
+    [Tooltip("开启后中心隆起与外围负高斯抵消，近似保持水面总体积。")]
+    public bool injectionVolumeCompensation = true;
+    [Tooltip("外围补偿高斯相对扰动半径的倍数。越大，下凹区域越宽。")]
+    [Range(1.2f, 4f)] public float injectionCompensationScale = 2f;
     [Header("CPU 回读")]
     [Tooltip("将 GPU 波面异步回读到 CPU，并写入 TerrainData。")]
     public bool readbackWaveToCpu = true;
@@ -156,6 +162,8 @@ public class ShallowWaveGPU : MonoBehaviour
         waveComputeShader.SetFloat("Daming", Damping);
         waveComputeShader.SetFloat("alpha", alpha);
         waveComputeShader.SetFloat("beta", beta);
+        waveComputeShader.SetBool(
+            "_UseViscosityEquation", useViscosityEquation);
 
         // Dispatch
         int groups = Mathf.CeilToInt(heightmapRes / 8.0f);
@@ -295,6 +303,12 @@ public class ShallowWaveGPU : MonoBehaviour
         waveComputeShader.SetVector("_InjectionCenter", new Vector4(cx, cy, 0f, 0f));
         waveComputeShader.SetFloat("_InjectionDelta", delta);
         waveComputeShader.SetFloat("_InjectionSigma", radius);
+        waveComputeShader.SetBool(
+            "_InjectionVolumeCompensation",
+            injectionVolumeCompensation);
+        waveComputeShader.SetFloat(
+            "_InjectionCompensationScale",
+            injectionCompensationScale);
 
         int groups = Mathf.CeilToInt(heightmapRes / 8.0f);
         waveComputeShader.Dispatch(kernel_InjectGaussian, groups, groups, 1);

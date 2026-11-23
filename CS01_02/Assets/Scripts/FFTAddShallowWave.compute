@@ -1,0 +1,47 @@
+#pragma kernel TexAdd
+
+// FFT output is ARGBFloat; only the R channel contains the spatial height.
+Texture2D<float4> FFTHeightMap;
+Texture2D<float> ShallowWaveMap;
+
+RWTexture2D<float> WaterHeightMap;
+
+float _FFTScale;      // 1 / (N^2 * terrainHeight), includes FFT gain
+float _ShallowScale; // Shallow-wave values are normalized Terrain offsets
+float _SeaLevel;
+
+[numthreads(8,8,1)]
+void TexAdd (uint3 id : SV_DispatchThreadID)
+{
+    uint outWidth, outHeight;
+    WaterHeightMap.GetDimensions(outWidth, outHeight);
+    if (id.x >= outWidth || id.y >= outHeight)
+        return;
+
+    int2 uv = int2(id.xy);
+
+    uint fftWidth, fftTextureHeight;
+    FFTHeightMap.GetDimensions(fftWidth, fftTextureHeight);
+
+    // Match TerrainOcean's N to N+1 sampling: map the full terrain extent
+    // onto the FFT texture instead of indexing both textures with the same uv.
+    float2 terrainUV = float2(id.xy) /
+                       max(float2(outWidth - 1, outHeight - 1),
+                           float2(1.0, 1.0));
+    int2 fftUV = int2(round(terrainUV *
+                            max(float2(fftWidth - 1, fftTextureHeight - 1),
+                                float2(1.0, 1.0))));
+    fftUV = clamp(fftUV, int2(0, 0),
+                  int2(fftWidth - 1, fftTextureHeight - 1));
+
+    float fftHeight = FFTHeightMap.Load(int3(fftUV, 0)).r;
+    float shallowHeight = ShallowWaveMap.Load(int3(uv, 0)).r;
+    float waterHeight = _SeaLevel +
+                        fftHeight * _FFTScale +
+                        shallowHeight * _ShallowScale;
+    //float waterHeight = _SeaLevel + fftHeight + shallowHeight;
+
+    // Rendering the final Terrain normalized height also prevents the
+    // CPU readback from applying two different Clamp01 operations.
+    WaterHeightMap[uv] = saturate(waterHeight);
+}

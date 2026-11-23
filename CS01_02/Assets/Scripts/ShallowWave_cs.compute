@@ -10,6 +10,7 @@ Texture2D<float> _TerrainHeightMap;
 float Daming;
 float alpha;
 float beta;
+bool _UseViscosityEquation;
 
 Texture2D<float> _SourceHeightmap;
 RWTexture2D<float> _TargetHeightmap;
@@ -20,6 +21,8 @@ RWTexture2D<float> _InjectionTarget;
 float2 _InjectionCenter;
 float _InjectionDelta;
 float _InjectionSigma;
+bool _InjectionVolumeCompensation;
+float _InjectionCompensationScale;
 
 [numthreads(8, 8, 1)]
 void CopyTerrainHeight(uint3 id : SV_DispatchThreadID)
@@ -102,7 +105,24 @@ void ShallowWaveFunc(uint3 id: SV_DispatchThreadID)
     h_4n += GetGridHeight(H_1_last, x, y - 1, maxInd,h_t1);
     h_4n += GetGridHeight(H_1_last, x, y + 1, maxInd,h_t1);
 
-    float h_new = Daming * (h_t1 + beta * (h_t1 - h_t2) + alpha * (h_4n - 4 * h_t1));
+    bool useViscosityEquation = _UseViscosityEquation;
+    float h_new;
+    if (useViscosityEquation)
+    {
+        // Sticky shallow-water form:
+        // h(t+dt) = h(t) + damping * (h(t) - h(t-dt))
+        //          + alpha * laplacian(h(t))
+        h_new = h_t1
+              + Daming * (h_t1 - h_t2)
+              + alpha * (h_4n - 4.0 * h_t1);
+    }
+    else
+    {
+        h_new = Daming * (
+            h_t1
+            + beta * (h_t1 - h_t2)
+            + alpha * (h_4n - 4.0 * h_t1));
+    }
     H_Cur[uv] = h_new;
 }
 
@@ -129,13 +149,38 @@ void InjectGaussian(uint3 id: SV_DispatchThreadID)
         return;
     }
 
-    int radius = (int)ceil(_InjectionSigma);
+    float compensationScale =
+        max(_InjectionCompensationScale, 1.0001);
+    float compensationSigma =
+        _InjectionSigma * compensationScale;
+    float searchSigma = _InjectionVolumeCompensation
+        ? max(_InjectionSigma, compensationSigma) * 3.0
+        : _InjectionSigma;
+
+    int radius = (int)ceil(searchSigma);
     if (abs(offset.x) > radius || abs(offset.y) > radius)
         return;
 
-    // 与 CPU 的 InjectGaussian 一致：整数中心、方形采样窗口、无尾部截断。
-    float distanceSquared = float(offset.x * offset.x + offset.y * offset.y);
-    float twoSigmaSquared = 2.0 * _InjectionSigma * _InjectionSigma;
+    float distanceSquared =
+        float(offset.x * offset.x + offset.y * offset.y);
+    float twoSigmaSquared =
+        2.0 * _InjectionSigma * _InjectionSigma;
     float gaussian = exp(-distanceSquared / twoSigmaSquared);
-    _InjectionTarget[uv] += _InjectionDelta * gaussian;
+    float injectionProfile = gaussian;
+
+    if (_InjectionVolumeCompensation)
+    {
+        // Both infinite-plane Gaussians have unit volume. Scaling the wider
+        // negative Gaussian by sigma1^2 / sigma2^2 keeps total volume at zero.
+        float compensationWeight =
+            (_InjectionSigma * _InjectionSigma) /
+            (compensationSigma * compensationSigma);
+        float compensation = exp(
+            -distanceSquared /
+            (2.0 * compensationSigma * compensationSigma));
+        injectionProfile -= compensationWeight * compensation;
+    }
+
+    _InjectionTarget[uv] +=
+        _InjectionDelta * injectionProfile;
 }

@@ -197,7 +197,8 @@ public class TerrainOcean : MonoBehaviour
     }
 
     void GenerateH0()
-    {        spectrumCS.SetInt("_Size", size);
+    {        
+        spectrumCS.SetInt("_Size", size);
         spectrumCS.SetFloat("_DomainLength", domainLength);
         spectrumCS.SetFloat("_Gravity", gravity);
         spectrumCS.SetFloat("_Depth", waterDepth);

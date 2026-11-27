@@ -74,7 +74,8 @@ public class Water : MonoBehaviour
     private int kernel_CalcultaeTimeSpectrum;
     public ComputeShader AddCS;
     private int kernel_AddCS;
-
+    public ComputeShader Normal;
+    private int kernel_CalculateNormal;
     [Header("相机配置")]
     public Camera maskCamera;
     private RenderTexture maskRT;
@@ -89,6 +90,12 @@ public class Water : MonoBehaviour
     public bool readbackWaveToCpu = true;
     [Min(1)]
     public int readbackIntervalFrames = 1;
+
+    [Header("材质")]
+    public Material waterMat;
+    public float normalStrength;
+    public float F0 = 0.02f;
+    public float FresnelStrength = 5f;
 
     private RenderTexture H_cur;
     private RenderTexture H_1;
@@ -107,6 +114,7 @@ public class Water : MonoBehaviour
     private RenderTexture fftBuffer1;
     private RenderTexture fftResult;
     private Texture2D gaussianNoiseTex;
+    private RenderTexture NormalMap;
 
     private RenderTexture addTex;
     private Texture2D fftScaleReadbackTex;
@@ -118,8 +126,7 @@ public class Water : MonoBehaviour
     private float nextInjectTime;
     private int size;
     public RenderTexture CombinedHeightTexture => addTex;
-
-    // Start is called before the first frame update
+     // Start is called before the first frame update
     void Start()
     {
         terrain = GetComponent<Terrain>();
@@ -210,6 +217,11 @@ public class Water : MonoBehaviour
         fftScaleReadback = new Color[size * size];
         cpuWaveHeights = new float[heightmapRes, heightmapRes];
         terrainWaveHeights = new float[heightmapRes, heightmapRes];
+
+        NormalMap = CreateRT(heightmapRes, RenderTextureFormat.ARGBFloat);
+        ClearRT(NormalMap);
+
+        kernel_CalculateNormal = Normal.FindKernel("CalculateNormal");
     }
 
     // Update is called once per frame
@@ -220,7 +232,33 @@ public class Water : MonoBehaviour
         HandleMouseInput();
         UpdateShallowWave();
         UpdateCombinedTexture();
+        {
+            Normal.SetInt("Resolution", heightmapRes);
+            Normal.SetFloat("spacingX", terrainData.size.x / (heightmapRes - 1));
+            Normal.SetFloat("spacingY", terrainData.size.z / (heightmapRes - 1));
+            Normal.SetFloat("normalStrength", normalStrength);
+            Normal.SetTexture(kernel_CalculateNormal, "HeightMap", addTex);
+            Normal.SetFloat("WorldHeight", terrainHeight);
+            Normal.SetTexture(kernel_CalculateNormal,"NormalMap", NormalMap);
+
+            int groups = Mathf.CeilToInt(heightmapRes / 8.0f);
+            Normal.Dispatch(kernel_CalculateNormal, groups, groups, 1);
+        }
         RequestWaveReadback();
+        UpdateMaterial();
+    }
+    void UpdateMaterial()
+    {
+        waterMat.SetTexture("_NormalMap", NormalMap);  
+
+        waterMat.SetVector("_WorldSize",
+            new Vector4(terrainData.size.x, terrainData.size.z, 0, 0));
+        waterMat.SetVector("_TerrainOrigin",
+            terrain.transform.position);
+
+        waterMat.SetFloat("_NormalStrength", normalStrength);
+        waterMat.SetFloat("_F0",F0);
+        waterMat.SetFloat("_FresnelPower", FresnelStrength);
     }
     void UpdateShallowWave()
     {

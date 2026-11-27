@@ -1,0 +1,43 @@
+#pragma kernel CalculateNormal
+
+Texture2D<float> HeightMap;
+float spacingX;
+float spacingY;
+int Resolution;
+float WorldHeight;
+float normalStrength;
+
+RWTexture2D<float4> NormalMap;
+
+float SampleHeight(int2 coord)
+{
+    coord = clamp(coord, int2(0, 0), int2(Resolution - 1, Resolution - 1));
+    return HeightMap.Load(int3(coord, 0));
+
+}
+
+[numthreads(8,8,1)]
+void CalculateNormal (uint3 id : SV_DispatchThreadID)
+{
+    int2 uv = id.xy;
+    int x = uv.x;
+    int y = uv.y;
+    
+    if (x >= (uint) Resolution || y >= (uint)Resolution)
+        return;
+    
+    float hL = SampleHeight(int2(x - 1, y));
+    float hR = SampleHeight(int2(x + 1, y));
+    float hD = SampleHeight(int2(x, y - 1));
+    float hU = SampleHeight(int2(x, y + 1));
+        
+    float dx = (hR - hL) * WorldHeight / (2 * spacingX);
+    float dz = (hU - hD) * WorldHeight / (2 * spacingY);
+    
+    float3 N = normalize(float3(
+        -dx * normalStrength,
+         1.0,
+        -dz * normalStrength));
+    
+    NormalMap[uv] = float4(N * 0.5 + 0.5, 1);
+}

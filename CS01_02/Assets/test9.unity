@@ -299,10 +299,10 @@ MonoBehaviour:
   shallowWaveScale: 1
   autoScaleRmsFraction: 0.085
   autoScaleRefreshSeconds: 0.5
-  Damping: 0.98
+  Damping: 0.99
   alpha: 0.05
   beta: 1
-  useViscosityEquation: 0
+  useViscosityEquation: 1
   mainCamera: {fileID: 1765200289}
   clickIntensity: 0.1
   holdToInject: 1
@@ -322,6 +322,7 @@ MonoBehaviour:
   FFT: {fileID: 7200000, guid: e4f8b552e7df62f498b4bd6f869eb4e1, type: 3}
   Spectrum: {fileID: 7200000, guid: 3df72d46301527242b12e84f5413906c, type: 3}
   AddCS: {fileID: 7200000, guid: 64d1389220ec67448bf2fa419817c39b, type: 3}
+  Normal: {fileID: 7200000, guid: 6fab2393711d87444ae86b6b37116780, type: 3}
   maskCamera: {fileID: 196454857}
   solidLayerName: Solid
   solidLayers:
@@ -329,6 +330,10 @@ MonoBehaviour:
     m_Bits: 0
   readbackWaveToCpu: 1
   readbackIntervalFrames: 1
+  waterMat: {fileID: 2100000, guid: b24b60b4f131bfd4a9d9eb025fb76efe, type: 2}
+  normalStrength: 1
+  F0: 0.02
+  FresnelStrength: 5
 --- !u!154 &1217676180
 TerrainCollider:
   m_ObjectHideFlags: 0
@@ -376,7 +381,7 @@ Terrain:
   m_StaticShadowCaster: 0
   m_IgnoreQualitySettings: 0
   m_ReflectionProbeUsage: 1
-  m_MaterialTemplate: {fileID: 2100000, guid: 594ea882c5a793440b60ff72d896021e, type: 2}
+  m_MaterialTemplate: {fileID: 2100000, guid: b24b60b4f131bfd4a9d9eb025fb76efe, type: 2}
   m_BakeLightProbesForTrees: 1
   m_PreserveTreePrototypeLayers: 0
   m_DeringLightProbesForTrees: 1

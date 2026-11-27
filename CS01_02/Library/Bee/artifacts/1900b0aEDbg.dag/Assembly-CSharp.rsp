@@ -401,6 +401,7 @@
 "Assets/Material/PostOutLine.cs"
 "Assets/Material/sortArr.cs"
 "Assets/Material/Terrain.cs"
+"Assets/Scripts/FVM.cs"
 "Assets/Scripts/GridMeshGenerator.cs"
 "Assets/Scripts/ShallowWave.cs"
 "Assets/Scripts/ShallowWaveGPU.cs"

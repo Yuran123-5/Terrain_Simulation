@@ -1,9 +1,6 @@
 #pragma kernel FFTHorizontal
 #pragma kernel FFTVertical
 
-// One dispatch performs exactly ONE radix-2 butterfly stage (_Stage).
-// The C# side ping-pongs between two buffers for every stage.
-// Keep this file UTF-8 / ASCII only.
 
 #define PI 3.14159265359
 

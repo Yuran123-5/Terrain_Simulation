@@ -4,4 +4,8 @@
 EditorBuildSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 2
-  m_Scenes: []
+  m_Scenes:
+  - enabled: 1
+    path: Assets/test9_water.unity
+    guid: d09413719403fc54aadcfbcaa0f51190
+  m_configObjects: {}

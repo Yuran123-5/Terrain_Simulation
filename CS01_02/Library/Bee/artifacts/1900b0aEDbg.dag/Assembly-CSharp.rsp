@@ -401,6 +401,7 @@
 "Assets/Material/PostOutLine.cs"
 "Assets/Material/sortArr.cs"
 "Assets/Material/Terrain.cs"
+"Assets/Scripts/FreeCameraController.cs"
 "Assets/Scripts/FVM.cs"
 "Assets/Scripts/GridMeshGenerator.cs"
 "Assets/Scripts/ShallowWave.cs"
@@ -408,6 +409,7 @@
 "Assets/Scripts/TerrainOcean.cs"
 "Assets/Scripts/TerrainOcean2.cs"
 "Assets/Scripts/Water.cs"
+"Assets/Scripts/WorleyNoise.cs"
 -langversion:9.0
 /deterministic
 /optimize-
